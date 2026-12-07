@@ -1,0 +1,44 @@
+{
+  "name": "opencode-antigravity-gateway",
+  "version": "0.1.0",
+  "description": "OpenCode plugin that shapes third-party Gemini gateway traffic to match the official Antigravity CLI",
+  "type": "module",
+  "exports": {
+    ".": "./index.js"
+  },
+  "files": [
+    "index.js",
+    "src/",
+    "README.md",
+    "README.zh-CN.md",
+    "LICENSE"
+  ],
+  "keywords": [
+    "opencode",
+    "opencode-plugin",
+    "antigravity",
+    "gemini",
+    "gateway",
+    "llm",
+    "ai"
+  ],
+  "author": "player-q47 <75552298+player-q47@users.noreply.github.com>",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/player-q47/opencode-antigravity-gateway.git"
+  },
+  "homepage": "https://github.com/player-q47/opencode-antigravity-gateway#readme",
+  "bugs": {
+    "url": "https://github.com/player-q47/opencode-antigravity-gateway/issues"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "peerDependencies": {
+    "@opencode/plugin": "*"
+  },
+  "scripts": {
+    "test": "node --test"
+  }
+}
