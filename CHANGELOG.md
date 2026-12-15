@@ -5,6 +5,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.1] - 2026-12-15
+
+### Added
+
+- TypeScript declaration file (`index.d.ts`) with `types` export in `package.json`.
+- JSON Schema (`schema/config.schema.json`) for `~/.config/opencode/antigravity-gateway.json` editor autocompletion and validation, plus a full provider + plugin template at `examples/opencode.json`.
+- Community health and contribution files (`CONTRIBUTING.md`, `SECURITY.md`, PR template, and Gateway Compatibility issue template).
+- Unit test verifying `schema/config.schema.json` and `examples/opencode.json` stay aligned with plugin defaults.
+
+### Changed
+
+- Expanded `README.md` and `README.zh-CN.md` with a request-flow diagram, before/after wire diff, `/v1beta` (`@ai-sdk/google`) vs. OpenAI-compatible (`/v1`) scope table, and `debugFile` troubleshooting guide.
+- Expanded `package.json` description and npm `keywords` for discoverability.
+- Updated `.github/ISSUE_TEMPLATE/bug_report.yml` placeholder version.
+
 ## [0.2.0] - 2026-12-15
 
 ### Added
