@@ -1,6 +1,6 @@
 {
   "name": "opencode-antigravity-gateway",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "OpenCode plugin that shapes third-party Gemini gateway traffic to match the official Antigravity CLI",
   "type": "module",
   "readme": "README.md",
