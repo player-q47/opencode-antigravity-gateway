@@ -1,0 +1,46 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://raw.githubusercontent.com/player-q47/opencode-antigravity-gateway/main/schema/config.schema.json",
+  "title": "opencode-antigravity-gateway configuration",
+  "description": "Standalone configuration schema for ~/.config/opencode/antigravity-gateway.json",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "Optional JSON Schema reference for editor autocompletion and validation."
+    },
+    "provider": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Single OpenCode provider ID to hook."
+    },
+    "providers": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "minItems": 1,
+      "uniqueItems": true,
+      "description": "List of OpenCode provider IDs to hook (takes precedence over `provider`)."
+    },
+    "cliVersion": {
+      "type": "string",
+      "minLength": 1,
+      "default": "1.5.20",
+      "description": "Optional Antigravity CLI version advertised in User-Agent."
+    },
+    "cliChangelist": {
+      "type": "string",
+      "minLength": 1,
+      "default": "1031873201",
+      "description": "Optional Antigravity CLI changelist number advertised in User-Agent."
+    },
+    "debugFile": {
+      "type": ["string", "null"],
+      "default": null,
+      "description": "Optional path to append redacted request summaries and >= 400 HTTP error logs."
+    }
+  }
+}

@@ -425,3 +425,20 @@ test("getDefaultConfigPath, loadConfigFile, and mergeOptions handle standalone c
     rmSync(dir, { recursive: true, force: true })
   }
 })
+
+test("config schema and example opencode.json stay valid and aligned with defaults", () => {
+  const schema = JSON.parse(readFileSync(new URL("../schema/config.schema.json", import.meta.url), "utf8"))
+  assert.equal(schema.type, "object")
+  assert.equal(schema.additionalProperties, false)
+  for (const key of ["$schema", "provider", "providers", "cliVersion", "cliChangelist", "debugFile"]) {
+    assert.ok(key in schema.properties, `missing schema property: ${key}`)
+  }
+  assert.equal(schema.properties.cliVersion.default, DEFAULT_CLI_VERSION)
+  assert.equal(schema.properties.cliChangelist.default, DEFAULT_CLI_CHANGELIST)
+
+  const example = JSON.parse(readFileSync(new URL("../examples/opencode.json", import.meta.url), "utf8"))
+  assert.equal(Array.isArray(example.plugins), true)
+  const pluginEntry = example.plugins[0]
+  assert.equal(pluginEntry.package, "opencode-antigravity-gateway@latest")
+  assert.ok(pluginEntry.options.provider in example.providers)
+})

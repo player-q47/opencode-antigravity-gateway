@@ -1,23 +1,70 @@
 # opencode-antigravity-gateway
 
 [![npm version](https://img.shields.io/npm/v/opencode-antigravity-gateway)](https://www.npmjs.com/package/opencode-antigravity-gateway)
+[![npm downloads](https://img.shields.io/npm/dm/opencode-antigravity-gateway)](https://www.npmjs.com/package/opencode-antigravity-gateway)
 [![CI](https://github.com/player-q47/opencode-antigravity-gateway/actions/workflows/ci.yml/badge.svg)](https://github.com/player-q47/opencode-antigravity-gateway/actions/workflows/ci.yml)
+[![Node >= 20](https://img.shields.io/node/v/opencode-antigravity-gateway)](./package.json)
+[![Zero Dependencies](https://img.shields.io/badge/dependencies-0-brightgreen)](./package.json)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 
 [English](./README.md) | 简体中文
 
-一个 [OpenCode](https://opencode.ai) v2 插件：将发往第三方 Gemini 网关的请求调整为与官方 Antigravity CLI（`agy`）一致的请求形态。
+一个零第三方依赖的 [OpenCode](https://opencode.ai) v2 插件：将发往第三方 / 中转 Gemini 网关的请求调整为与官方 Antigravity CLI（`agy`）一致的请求形态，解决 **`403 Forbidden` 拒签** 与每轮被额外注入 **约 9k–14k tokens** 的问题。
 
 ## 为什么需要这个插件
 
-许多第三方或中转 Gemini 网关会校验请求是否来自官方 Antigravity CLI。直接使用 OpenCode 的默认 Gemini 请求通常会遇到两类问题：
+许多第三方或中转 Gemini 网关会校验 `:generateContent` / `:streamGenerateContent` 请求是否来自官方 Antigravity CLI（`agy`）。直接使用 OpenCode 的默认 Gemini 请求通常会遇到两类问题：
 
 | 现象 | 原因 | 本插件的处理方式 |
 | --- | --- | --- |
 | 返回 `403 Forbidden` | 缺少 `antigravity/cli/...` 的 `User-Agent`、缺少 `labels`（`cascade_id`、`trajectory_id`、`request_id`、`last_step_index`），或携带了 `x-opencode-*` / `x-session-*` 请求头 | 自动补全与 `agy` 一致的请求头和 `labels`，并清理暴露客户端身份的请求头 |
 | 每轮被额外注入约 9k–14k tokens | 网关在 `systemInstruction` 中未检测到 `"You are Antigravity"` 或发现未传 `tools` 时，会注入大量内置系统指令和工具声明 | 自动在系统提示最前补充 `"You are Antigravity, an interactive AI assistant."`，并在未传 `tools` 时补齐 `tools: []` |
 
-> **作用范围：** 仅处理非 `googleapis.com` 的 `:generateContent` / `:streamGenerateContent` 请求，Google 官方 API 请求保持原样不改。
+```mermaid
+flowchart LR
+  OC["OpenCode v2"] --> P["opencode-antigravity-gateway"]
+  P -- "googleapis.com 或非 generateContent" --> G["原样直通不修改"]
+  P -- "第三方 :generateContent / :streamGenerateContent" --> S["改写 UA、清理客户端头、注入 agy labels / 前缀 / tools: []"]
+  S --> GW["第三方 Gemini 中转网关"]
+```
+
+### 请求改写对比（Before / After）
+
+```diff
+- user-agent: ai-sdk/google ...
+- x-opencode-client: ...
+- x-session-id: ...
+- x-session-affinity: ...
++ user-agent: antigravity/cli/1.5.20 (aidev_client; os_type=linux; arch=amd64; cl=1031873201; auth_method=gateway)
+
+  {
++   "labels": {
++     "client": "antigravity-cli",
++     "trajectory_source": "CORTEX_TRAJECTORY_SOURCE_CLI",
++     "cascade_id": "<deterministic-uuid-v4>",
++     "root_cascade_id": "<deterministic-uuid-v4>",
++     "trajectory_id": "<deterministic-uuid-v4>",
++     "request_id": "<trajectory_id>-0",
++     "last_step_index": "0"
++   },
+    "systemInstruction": {
+      "parts": [
++       { "text": "You are Antigravity, an interactive AI assistant." },
+        { "text": "..." }
+      ]
+    },
++   "tools": []
+  }
+```
+
+## 适用范围与定位
+
+| 使用场景 | 是否适用 | 说明 |
+| --- | --- | --- |
+| OpenCode v2 接入校验 `agy` 客户端特征的第三方 Gemini 中转站 / 网关 | **适用** | 解决 `403 Forbidden` 并避免额外的隐藏系统提示 / 工具 token 消耗 |
+| 直连 Google 官方 API（`googleapis.com`） | 无需使用 | 所有 `googleapis.com` 及子域名请求均保持原样跳过 |
+| OAuth 登录、多账号轮询、配额管理 | **不在范围内** | 与 OAuth/换号类插件不同，本插件**仅做无状态的请求形态改写**，直接复用你已有的网关和 API Key |
+| OpenCode v1（`@opencode-ai/plugin`） | 不支持 | 基于 OpenCode v2 的 `@opencode/plugin`（`Plugin.define`）API 实现 |
 
 ## 快速开始
 
@@ -57,7 +104,7 @@
 }
 ```
 
-> 请将 `zhongzhuanzhan-1` 替换为你实际在 `opencode.json` 中配置的 provider ID。
+> 请将 `zhongzhuanzhan-1` 替换为你实际在 `opencode.json` 中配置的 provider ID。完整的 provider + plugins 端到端配置模板可参考 [examples/opencode.json](./examples/opencode.json)。
 
 ### 方式二：纯字符串引入 + 独立配置文件
 
@@ -72,10 +119,11 @@
 }
 ```
 
-然后在 `~/.config/opencode/antigravity-gateway.json` 中写入配置：
+然后在 `~/.config/opencode/antigravity-gateway.json` 中写入配置（可附带 `$schema` 获得编辑器自动补全与校验）：
 
 ```json
 {
+  "$schema": "https://raw.githubusercontent.com/player-q47/opencode-antigravity-gateway/main/schema/config.schema.json",
   "provider": "zhongzhuanzhan-1"
 }
 ```
@@ -92,7 +140,43 @@
 | `cliChangelist` | `string` | `"1031873201"` | 可选，覆盖 `User-Agent` 中上报的 changelist 编号 |
 | `debugFile` | `string` | `null` | 可选，指定调试日志文件路径，记录脱敏后的请求摘要和 `>= 400` 的响应状态 |
 
-## 安装说明与常见问题
+## 排障与常见问题
+
+### 开启 `debugFile` 排查网关报错
+
+临时配置 `debugFile` 可以查看改写后的请求头、`labels` 以及状态码 `>= 400` 的错误记录（敏感凭证会自动脱敏）：
+
+```json
+{
+  "provider": "zhongzhuanzhan-1",
+  "debugFile": "/tmp/antigravity-gateway.log"
+}
+```
+
+脱敏后的日志摘要示例：
+
+```json
+{
+  "providerID": "zhongzhuanzhan-1",
+  "kind": "primary",
+  "headers": {
+    "x-goog-api-key": "[REDACTED]",
+    "user-agent": "antigravity/cli/1.5.20 (aidev_client; os_type=linux; arch=amd64; cl=1031873201; auth_method=gateway)"
+  },
+  "labels": {
+    "last_step_index": "0",
+    "request_id": "<trajectory_id>-0"
+  },
+  "systemLead": "You are Antigravity, an interactive AI assistant.",
+  "toolsPresent": true
+}
+```
+
+### 启用插件后依然返回 `403 Forbidden`？
+
+1. **核对 provider ID**：`provider` / `providers` 必须与 `opencode.json` 中定义的 provider 键名完全一致；如果 `debugFile` 没有产生任何日志，通常说明未命中 hook。
+2. **核对接口路径**：本插件只处理非 `googleapis.com` 的 `:generateContent` / `:streamGenerateContent` 原生 Gemini 接口（OpenAI 兼容的 `/v1/chat/completions` 接口会被跳过）。
+3. **网关要求更新的 `agy` 版本号**：可以直接在配置里覆盖 `cliVersion` 和 `cliChangelist`，也欢迎提交 [网关兼容性反馈 Issue](https://github.com/player-q47/opencode-antigravity-gateway/issues/new?template=gateway_compatibility.yml)。
 
 ### 从本地插件切换到 npm 包时报错 `Duplicate plugin ID: antigravity-gateway`
 
@@ -108,7 +192,7 @@
 1. **系统提示前缀（`context`、`title`、`compaction`、`generate` 钩子）：** 若不存在则自动在最前插入 `"You are Antigravity, an interactive AI assistant."`。
 2. **请求改写（`http.request` 钩子）：**
    - 跳过 `googleapis.com` / `*.googleapis.com` 以及非 `:(stream)?[Gg]enerateContent` 请求。
-   - 为 `primary` 主会话生成稳定的 v4 格式 `cascade_id`、`root_cascade_id` 和 `trajectory_id`，并用容量为 `1000` 的 LRU 计数器递增维护 `request_id`（`<trajectory_id>-<n>`）。
+   - 为 `primary` 主会话生成稳定的 v4 格式 `cascade_id`、`root_cascade_id` 和 `trajectory_id`，并用容量为 `1000` 的 LRU 计数器递增维护 `request_id`（`<trajectory_id>-<n>`），在 `last_step_index === "0"` 时自动复位。
    - 为 `title`、`compaction`、`generate` 等一次性请求使用独立的随机 UUID，避免与主会话的步数计数器冲突。
    - 兜底确保 `systemInstruction` 包含 Antigravity 前缀，并在 `tools === undefined` 时补上 `tools: []`。
    - 清理 `x-opencode-*`、`x-session-affinity`、`x-session-id`、`content-length` 请求头，并设置 `user-agent` 为 `antigravity/cli/<cliVersion> (...)`。
@@ -116,17 +200,20 @@
 
 ## 隐私与安全
 
-- 除 `@opencode/plugin`（peerDependency）外，无任何第三方运行时依赖。
+- 除 `@opencode/plugin`（peerDependency）外，无任何第三方运行时依赖（`src/shaper.js` 仅使用 Node.js 内置模块）。
 - 不收集遥测数据，不主动发起任何额外网络请求。
 - 开启 `debugFile` 时会自动将 `x-goog-api-key`、`authorization`、`x-api-key`、`api-key`、`cookie` 等敏感请求头脱敏为 `[REDACTED]`。
+- 安全漏洞上报规范请参阅 [SECURITY.md](./SECURITY.md)。
 
-## 开发与测试
+## 开发、测试与贡献
 
 需要 Node.js `>= 20.0.0`：
 
 ```bash
 npm test
 ```
+
+- 如需针对私有网关定制协议常量、跟进新版 `agy` 版本号，或参考本仓库编写零依赖的 OpenCode v2 `http.request` 插件，欢迎查看 [CONTRIBUTING.md](./CONTRIBUTING.md)。
 
 ## 开源协议
 

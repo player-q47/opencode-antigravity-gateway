@@ -1,0 +1,31 @@
+name: Gateway Compatibility / New agy Version
+description: Report a third-party gateway quirk or updated Antigravity CLI (agy) wire format
+labels: ["enhancement"]
+body:
+  - type: input
+    id: agy_version
+    attributes:
+      label: Antigravity CLI (agy) version / changelist (if known)
+      description: Version or changelist required by the gateway, if different from defaults.
+      placeholder: "e.g. cliVersion 1.6.x / cl=..."
+    validations:
+      required: false
+
+  - type: textarea
+    id: behavior
+    attributes:
+      label: Gateway behavior & expected wire format
+      description: Describe the HTTP status code, extra token injection, or header/label difference observed.
+      placeholder: e.g. Gateway rejects requests with 403 unless User-Agent advertises >= 1.6.0...
+    validations:
+      required: true
+
+  - type: textarea
+    id: debug_log
+    attributes:
+      label: Redacted debugFile output (optional)
+      description: >
+        Paste a redacted snippet from `debugFile`. Make sure API keys, Bearer tokens, and cookies are redacted.
+      render: json
+    validations:
+      required: false
