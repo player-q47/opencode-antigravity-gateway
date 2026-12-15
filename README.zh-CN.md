@@ -21,33 +21,66 @@
 
 ## 快速开始
 
-在 `opencode.json` 或 `opencode.jsonc` 中添加插件并指定需要接管的 `provider`（或 `providers`）：
+### 方式一：在 `opencode.json` 中内联配置（OpenCode v2 标准格式）
+
+在 OpenCode v2 中，复数键 `"plugins"` 需要使用 `{ "package", "options" }` 对象格式（`["pkg", { options }]` 元组写法仅兼容旧版单数键 `"plugin"`）。
+
+单个 provider（`provider`）：
 
 ```jsonc
 {
   "$schema": "https://opencode.ai/config.json",
   "plugins": [
-    ["opencode-antigravity-gateway", {
-      "provider": "my-gemini-gateway"
-    }]
+    {
+      "package": "opencode-antigravity-gateway@latest",
+      "options": {
+        "provider": "zhongzhuanzhan-1"
+      }
+    }
   ]
 }
 ```
 
-如果需要同时对多个第三方网关生效：
+同时接管多个第三方中转站（`providers`）：
 
 ```jsonc
 {
   "$schema": "https://opencode.ai/config.json",
   "plugins": [
-    ["opencode-antigravity-gateway", {
-      "providers": ["gateway-primary", "gateway-backup"]
-    }]
+    {
+      "package": "opencode-antigravity-gateway@latest",
+      "options": {
+        "providers": ["zhongzhuanzhan-1", "zhongzhuanzhan-2"]
+      }
+    }
   ]
 }
 ```
 
-> 请将 `"my-gemini-gateway"` 替换为你实际在 `opencode.json` 中配置的 provider ID。
+> 请将 `zhongzhuanzhan-1` 替换为你实际在 `opencode.json` 中配置的 provider ID。
+
+### 方式二：纯字符串引入 + 独立配置文件
+
+如果你更喜欢在 `opencode.json` 中直接用纯字符串引入插件：
+
+```jsonc
+{
+  "$schema": "https://opencode.ai/config.json",
+  "plugins": [
+    "opencode-antigravity-gateway@latest"
+  ]
+}
+```
+
+然后在 `~/.config/opencode/antigravity-gateway.json` 中写入配置：
+
+```json
+{
+  "provider": "zhongzhuanzhan-1"
+}
+```
+
+当 `~/.config/opencode/antigravity-gateway.json` 与 `opencode.json` 中的内联 `options` 同时存在时，内联 `options` 会覆盖独立配置文件中的同名配置项。
 
 ## 配置项说明
 
@@ -58,6 +91,17 @@
 | `cliVersion` | `string` | `"1.5.20"` | 可选，覆盖 `User-Agent` 中上报的 Antigravity CLI 版本号 |
 | `cliChangelist` | `string` | `"1031873201"` | 可选，覆盖 `User-Agent` 中上报的 changelist 编号 |
 | `debugFile` | `string` | `null` | 可选，指定调试日志文件路径，记录脱敏后的请求摘要和 `>= 400` 的响应状态 |
+
+## 安装说明与常见问题
+
+### 从本地插件切换到 npm 包时报错 `Duplicate plugin ID: antigravity-gateway`
+
+如果你此前在 `~/.config/opencode/plugins/` 下安装过本地版本（例如 `~/.config/opencode/plugins/antigravity-gateway/`），切换到 npm 包之前**必须先删除或移出该本地目录**；否则 OpenCode 会同时加载两份插件，并因插件 ID 重复导致 npm 版本加载失败。
+
+### 版本号固定与自动追新写法
+
+- `"opencode-antigravity-gateway@latest"`（推荐）：每次按 OpenCode 的插件更新策略自动拉取最新 npm 版本。
+- `"opencode-antigravity-gateway"` 或 `"opencode-antigravity-gateway@<version>"`：固定到指定版本，适合需要严格可复现环境的场景。
 
 ## 工作原理
 

@@ -21,33 +21,66 @@ Many third-party or resale Gemini gateways inspect incoming requests to decide w
 
 ## Quick Start
 
-Add `opencode-antigravity-gateway` and configure the target `provider` (or `providers`) in your `opencode.json` / `opencode.jsonc`:
+### Option 1: Inline options in `opencode.json` (OpenCode v2)
+
+In OpenCode v2, the plural `"plugins"` array expects `{ "package", "options" }` objects (the legacy `["pkg", { ... }]` tuple syntax only works under the deprecated singular `"plugin"` key).
+
+Single provider (`provider`):
 
 ```jsonc
 {
   "$schema": "https://opencode.ai/config.json",
   "plugins": [
-    ["opencode-antigravity-gateway", {
-      "provider": "my-gemini-gateway"
-    }]
+    {
+      "package": "opencode-antigravity-gateway@latest",
+      "options": {
+        "provider": "my-gemini-gateway"
+      }
+    }
   ]
 }
 ```
 
-If you use multiple third-party gateway providers:
+Multiple third-party gateway providers (`providers`):
 
 ```jsonc
 {
   "$schema": "https://opencode.ai/config.json",
   "plugins": [
-    ["opencode-antigravity-gateway", {
-      "providers": ["gateway-primary", "gateway-backup"]
-    }]
+    {
+      "package": "opencode-antigravity-gateway@latest",
+      "options": {
+        "providers": ["gateway-primary", "gateway-backup"]
+      }
+    }
   ]
 }
 ```
 
 > Replace `"my-gemini-gateway"` with the exact provider ID defined in your `opencode.json`.
+
+### Option 2: Plain package string + standalone config file
+
+If you prefer registering the plugin as a plain string in `opencode.json`:
+
+```jsonc
+{
+  "$schema": "https://opencode.ai/config.json",
+  "plugins": [
+    "opencode-antigravity-gateway@latest"
+  ]
+}
+```
+
+Create `~/.config/opencode/antigravity-gateway.json`:
+
+```json
+{
+  "provider": "my-gemini-gateway"
+}
+```
+
+If both `~/.config/opencode/antigravity-gateway.json` and inline `options` in `opencode.json` are present, inline `options` take precedence and override the corresponding keys from the standalone file.
 
 ## Configuration Options
 
@@ -58,6 +91,17 @@ If you use multiple third-party gateway providers:
 | `cliVersion` | `string` | `"1.5.20"` | Optional Antigravity CLI version advertised in `User-Agent` |
 | `cliChangelist` | `string` | `"1031873201"` | Optional changelist number advertised in `User-Agent` |
 | `debugFile` | `string` | `null` | Optional path to append redacted request and `>= 400` HTTP error logs |
+
+## Installation Notes & FAQ
+
+### `Duplicate plugin ID: antigravity-gateway` when switching from a local plugin
+
+If you previously installed a local copy under `~/.config/opencode/plugins/` (for example `~/.config/opencode/plugins/antigravity-gateway/`), **delete or move that local directory out** before switching to the npm package. Otherwise OpenCode loads both copies and rejects the npm plugin with `Duplicate plugin ID: antigravity-gateway`.
+
+### Version pinning vs. auto-updating (`@latest`)
+
+- `"opencode-antigravity-gateway@latest"` (recommended) tells OpenCode to resolve the latest release from npm automatically.
+- `"opencode-antigravity-gateway"` or `"opencode-antigravity-gateway@<version>"` pins a specific installed version for reproducible setups.
 
 ## How It Works
 

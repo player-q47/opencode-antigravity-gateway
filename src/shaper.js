@@ -4,9 +4,10 @@
 //
 // Scope: only non-googleapis.com Gemini endpoints. Google's own API keeps the public shape.
 
-import { appendFileSync } from "node:fs"
+import { appendFileSync, existsSync, readFileSync } from "node:fs"
 import { createHash, randomUUID } from "node:crypto"
-import { arch } from "node:os"
+import { arch, homedir } from "node:os"
+import { join } from "node:path"
 
 export const DEFAULT_CLI_VERSION = "1.5.20"
 export const DEFAULT_CLI_CHANGELIST = "1031873201"
@@ -178,6 +179,50 @@ export function redactHeaders(headers) {
   return result
 }
 
+function isPlainObject(value) {
+  return Boolean(value) && typeof value === "object" && !Array.isArray(value)
+}
+
+/** Return the default standalone config file path (`~/.config/opencode/antigravity-gateway.json`). */
+export function getDefaultConfigPath(home = homedir()) {
+  return join(home, ".config", "opencode", "antigravity-gateway.json")
+}
+
+/** Load optional standalone JSON configuration from disk if it exists. */
+export function loadConfigFile(configPath = getDefaultConfigPath()) {
+  if (!configPath || !existsSync(configPath)) return {}
+  try {
+    const parsed = JSON.parse(readFileSync(configPath, "utf8"))
+    if (!isPlainObject(parsed)) {
+      console.error(`[antigravity-gateway] ignoring non-object config in ${configPath}`)
+      return {}
+    }
+    return parsed
+  } catch (error) {
+    console.error(`[antigravity-gateway] failed to read config ${configPath}`, error)
+    return {}
+  }
+}
+
+/** Merge standalone file config with inline `ctx.options`, where `ctx.options` takes precedence. */
+export function mergeOptions(fileConfig, inlineOptions) {
+  const base = isPlainObject(fileConfig) ? fileConfig : {}
+  const override = isPlainObject(inlineOptions) ? inlineOptions : {}
+  const merged = { ...base }
+  for (const [key, value] of Object.entries(override)) {
+    if (value !== undefined) {
+      merged[key] = value
+    }
+  }
+  if (override.provider !== undefined && override.providers === undefined) {
+    delete merged.providers
+  }
+  if (override.providers !== undefined && override.provider === undefined) {
+    delete merged.provider
+  }
+  return merged
+}
+
 function resolveOptionString(value, fallback) {
   if (typeof value !== "string") return fallback
   const trimmed = value.trim()
@@ -185,9 +230,10 @@ function resolveOptionString(value, fallback) {
 }
 
 /** Create the OpenCode v2 plugin `setup(ctx)` callback. */
-export function createSetup() {
+export function createSetup({ configPath = getDefaultConfigPath() } = {}) {
   return async function setup(ctx) {
-    const options = ctx?.options ?? {}
+    const fileConfig = loadConfigFile(configPath)
+    const options = mergeOptions(fileConfig, ctx?.options)
     const configured = options.providers ?? options.provider ?? []
     const providerIDs = (Array.isArray(configured) ? configured : [configured])
       .map((value) => String(value).trim())

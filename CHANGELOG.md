@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.0] - 2026-12-15
+
+### Added
+
+- Support for standalone configuration at `~/.config/opencode/antigravity-gateway.json` (`getDefaultConfigPath`, `loadConfigFile`, `mergeOptions`), enabling plain-string plugin registration in OpenCode v2 `plugins` while keeping inline `ctx.options` as higher priority.
+
+### Changed
+
+- Updated `README.md` and `README.zh-CN.md` with OpenCode v2 `{ "package", "options" }` syntax, standalone config file usage, and installation FAQ (`Duplicate plugin ID`, `@latest` vs. version pinning).
+- Added explicit `"readme": "README.md"` field to `package.json`.
+
 ## [0.1.0] - 2026-12-04
 
 ### Added

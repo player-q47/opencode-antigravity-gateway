@@ -1,6 +1,6 @@
 import test from "node:test"
 import assert from "node:assert/strict"
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs"
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
@@ -12,10 +12,13 @@ import {
   createRequestCounter,
   createSetup,
   ensureSystemInstructionLead,
+  getDefaultConfigPath,
   hasMarker,
   identityFor,
   isGenerateContent,
   isGoogleApiHost,
+  loadConfigFile,
+  mergeOptions,
   redactHeaders,
   stableV4Uuid,
   stripClientHeaders,
@@ -170,14 +173,14 @@ test("userAgent formats default and overridden CLI metadata", () => {
 })
 
 test("setup registers no hooks when no provider is configured", async () => {
-  const setup = createSetup()
+  const setup = createSetup({ configPath: null })
   const ctx = createMockContext({})
   await setup(ctx)
   assert.equal(ctx.hooks.length, 0)
 })
 
 test("setup supports provider string and providers array", async () => {
-  const setup = createSetup()
+  const setup = createSetup({ configPath: null })
 
   const singleCtx = createMockContext({ provider: "my-gateway" })
   await setup(singleCtx)
@@ -198,7 +201,7 @@ test("setup supports provider string and providers array", async () => {
 })
 
 test("system hooks prepend Antigravity lead once", async () => {
-  const setup = createSetup()
+  const setup = createSetup({ configPath: null })
   const ctx = createMockContext({ provider: "gw" })
   await setup(ctx)
 
@@ -214,7 +217,7 @@ test("system hooks prepend Antigravity lead once", async () => {
 })
 
 test("http.request skips googleapis.com and non-generateContent URLs", async () => {
-  const setup = createSetup()
+  const setup = createSetup({ configPath: null })
   const ctx = createMockContext({ provider: "gw" })
   await setup(ctx)
   const reqHook = ctx.hooks.find((h) => h.kind === "http.request")
@@ -234,7 +237,7 @@ test("http.request skips googleapis.com and non-generateContent URLs", async () 
 })
 
 test("http.request shapes third-party streamGenerateContent requests and tracks trajectory", async () => {
-  const setup = createSetup()
+  const setup = createSetup({ configPath: null })
   const ctx = createMockContext({
     provider: "gw",
     cliVersion: "1.6.1",
@@ -316,7 +319,7 @@ test("debugFile logs redacted requests and >= 400 HTTP errors", async () => {
   const debugFile = join(dir, "gateway.log")
 
   try {
-    const setup = createSetup()
+    const setup = createSetup({ configPath: null })
     const ctx = createMockContext({ provider: "gw", debugFile })
     await setup(ctx)
 
@@ -341,6 +344,83 @@ test("debugFile logs redacted requests and >= 400 HTTP errors", async () => {
     assert.doesNotMatch(log, /very-secret/)
     assert.match(log, /### .* error/)
     assert.match(log, /"status": 403/)
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test("getDefaultConfigPath, loadConfigFile, and mergeOptions handle standalone config and precedence", async () => {
+  assert.equal(
+    getDefaultConfigPath("/home/tester"),
+    join("/home/tester", ".config", "opencode", "antigravity-gateway.json"),
+  )
+
+  const dir = mkdtempSync(join(tmpdir(), "ag-gw-cfg-"))
+  const configPath = join(dir, "antigravity-gateway.json")
+
+  try {
+    // Missing config file yields empty object.
+    assert.deepEqual(loadConfigFile(configPath), {})
+
+    // Malformed JSON and non-object JSON fall back safely to empty object.
+    writeFileSync(configPath, "{not-valid-json", "utf8")
+    assert.deepEqual(loadConfigFile(configPath), {})
+    writeFileSync(configPath, '["array-not-object"]', "utf8")
+    assert.deepEqual(loadConfigFile(configPath), {})
+
+    // Valid standalone config loads and works when ctx.options is empty (plain-string plugin entry).
+    writeFileSync(
+      configPath,
+      JSON.stringify({
+        providers: ["gw-file-1", "gw-file-2"],
+        cliVersion: "1.5.99",
+      }),
+      "utf8",
+    )
+    assert.deepEqual(loadConfigFile(configPath), {
+      providers: ["gw-file-1", "gw-file-2"],
+      cliVersion: "1.5.99",
+    })
+
+    const setup = createSetup({ configPath })
+    const fileOnlyCtx = createMockContext(undefined)
+    await setup(fileOnlyCtx)
+    assert.equal(fileOnlyCtx.hooks.length, 12)
+    assert.deepEqual(
+      fileOnlyCtx.hooks.filter((h) => h.kind === "http.request").map((h) => h.scope.providerID),
+      ["gw-file-1", "gw-file-2"],
+    )
+
+    // Inline ctx.options overrides standalone file config (including provider overriding providers).
+    const merged = mergeOptions(
+      { providers: ["gw-file-1", "gw-file-2"], cliVersion: "1.5.99" },
+      { provider: "gw-inline", cliChangelist: "888888", cliVersion: undefined },
+    )
+    assert.deepEqual(merged, {
+      provider: "gw-inline",
+      cliVersion: "1.5.99",
+      cliChangelist: "888888",
+    })
+
+    const overrideCtx = createMockContext({
+      provider: "gw-inline",
+      cliChangelist: "888888",
+    })
+    await setup(overrideCtx)
+    assert.equal(overrideCtx.hooks.length, 6)
+    assert.equal(overrideCtx.hooks[0].scope.providerID, "gw-inline")
+
+    const reqHook = overrideCtx.hooks.find((h) => h.kind === "http.request")
+    const ev = {
+      kind: "primary",
+      sessionID: "s-merge",
+      request: new Request("https://gw.example.com/v1beta/models/gemini:generateContent", {
+        method: "POST",
+        body: JSON.stringify({ contents: [{}] }),
+      }),
+    }
+    await reqHook.handler(ev)
+    assert.match(ev.request.headers.get("user-agent"), /^antigravity\/cli\/1\.5\.99 .* cl=888888; auth_method=gateway\)$/)
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
