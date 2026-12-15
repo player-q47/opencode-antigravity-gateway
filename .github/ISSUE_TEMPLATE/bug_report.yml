@@ -1,0 +1,32 @@
+name: Bug Report
+description: Report a gateway compatibility issue or plugin bug
+labels: ["bug"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened?
+      description: Describe the issue, including the HTTP status code or error message returned by the gateway.
+      placeholder: e.g. Gateway returned HTTP 403 / unexpected system prompt wrapper...
+    validations:
+      required: true
+
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: OpenCode version, Node.js version, OS, and plugin version.
+      placeholder: "e.g. OpenCode v2.x, Node 22.x, Linux, opencode-antigravity-gateway 0.1.0"
+    validations:
+      required: true
+
+  - type: textarea
+    id: debug_log
+    attributes:
+      label: Redacted debugFile snippet (optional)
+      description: >
+        If you enabled `debugFile`, paste the relevant request snippet here.
+        Make sure API keys, Bearer tokens, and cookies are redacted before posting.
+      render: json
+    validations:
+      required: false
