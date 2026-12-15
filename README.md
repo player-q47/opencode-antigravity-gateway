@@ -31,6 +31,7 @@ flowchart LR
 ### What changes on the wire
 
 ```diff
+  POST /v1beta/models/gemini-2.5-pro:streamGenerateContent?alt=sse HTTP/1.1
 - user-agent: ai-sdk/google ...
 - x-opencode-client: ...
 - x-session-id: ...
@@ -61,7 +62,8 @@ flowchart LR
 
 | Scenario | Recommended? | Notes |
 | --- | --- | --- |
-| OpenCode v2 calling a third-party / relay Gemini gateway that expects `agy` wire format | **Yes** | Prevents `403 Forbidden` and avoids hidden prompt/tool token bloat |
+| OpenCode v2 calling a third-party / relay Gemini gateway via native `/v1beta` (`@ai-sdk/google`) | **Yes** | Matches `https://<your-gateway>/v1beta/models/<model>:(stream)?generateContent`; prevents `403 Forbidden` and avoids hidden prompt/tool token bloat |
+| OpenAI-compatible relay endpoint (`@ai-sdk/openai-compatible`, `/v1` / `/v1/chat/completions`) | **Not applicable** | Non-`generateContent` endpoints are automatically bypassed untouched |
 | Direct official Google API (`googleapis.com`) | Not needed | Official `googleapis.com` and `*.googleapis.com` hosts are always bypassed untouched |
 | OAuth login, multi-account rotation, or quota pooling | **Out of scope** | Unlike OAuth/account-rotation plugins, this plugin performs **only** stateless wire-format shaping with your existing API key / gateway |
 | OpenCode v1 (`@opencode-ai/plugin`) | Not supported | Built for the OpenCode v2 `@opencode/plugin` (`Plugin.define`) API |
@@ -104,7 +106,7 @@ Multiple third-party gateway providers (`providers`):
 }
 ```
 
-> Replace `"my-gemini-gateway"` with the exact provider ID defined in your `opencode.json`. See [examples/opencode.json](./examples/opencode.json) for a full provider + plugin configuration template.
+> Replace `"my-gemini-gateway"` with the exact provider ID defined in your `opencode.json`. Make sure that provider uses `"npm": "@ai-sdk/google"` with a native Gemini `/v1beta` `baseURL` (for example `https://<your-gateway>/v1beta`). See [examples/opencode.json](./examples/opencode.json) for a full provider + plugin configuration template.
 
 ### Option 2: Plain package string + standalone config file
 
@@ -175,7 +177,7 @@ Each matched request appends a redacted summary:
 ### Still getting `403 Forbidden`?
 
 1. **Check the provider ID**: `provider` / `providers` must exactly match the key under `providers` in `opencode.json`. If `debugFile` stays empty, the hook was not matched.
-2. **Check the endpoint URL**: Only non-`googleapis.com` URLs containing `:generateContent` or `:streamGenerateContent` are shaped (OpenAI-compatible `/v1/chat/completions` endpoints are skipped).
+2. **Check the endpoint URL (`/v1beta` vs. OpenAI-compatible `/v1`)**: Your provider must use `"npm": "@ai-sdk/google"` with a native Gemini `/v1beta` `baseURL` (e.g. `https://<your-gateway>/v1beta`, producing `:generateContent` or `:streamGenerateContent` requests). OpenAI-compatible `/v1/chat/completions` endpoints (`@ai-sdk/openai-compatible`) are skipped.
 3. **Gateway requires a newer `agy` version**: Override `cliVersion` and `cliChangelist` in your options without waiting for a release, and feel free to open a [Gateway Compatibility issue](https://github.com/player-q47/opencode-antigravity-gateway/issues/new?template=gateway_compatibility.yml).
 
 ### `Duplicate plugin ID: antigravity-gateway` when switching from a local plugin

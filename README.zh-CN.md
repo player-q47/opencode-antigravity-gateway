@@ -31,6 +31,7 @@ flowchart LR
 ### 请求改写对比（Before / After）
 
 ```diff
+  POST /v1beta/models/gemini-2.5-pro:streamGenerateContent?alt=sse HTTP/1.1
 - user-agent: ai-sdk/google ...
 - x-opencode-client: ...
 - x-session-id: ...
@@ -61,7 +62,8 @@ flowchart LR
 
 | 使用场景 | 是否适用 | 说明 |
 | --- | --- | --- |
-| OpenCode v2 接入校验 `agy` 客户端特征的第三方 Gemini 中转站 / 网关 | **适用** | 解决 `403 Forbidden` 并避免额外的隐藏系统提示 / 工具 token 消耗 |
+| OpenCode v2 通过原生 `/v1beta` 协议（`@ai-sdk/google`）接入第三方 Gemini 中转站 | **适用** | 匹配 `https://<your-gateway>/v1beta/models/<model>:(stream)?generateContent`，解决 `403 Forbidden` 与隐藏提示词/工具 token 膨胀 |
+| OpenAI 兼容协议中转接口（`@ai-sdk/openai-compatible`，`/v1` 或 `/v1/chat/completions`） | **不适用** | 非 `:generateContent` 路径会自动跳过，不做修改 |
 | 直连 Google 官方 API（`googleapis.com`） | 无需使用 | 所有 `googleapis.com` 及子域名请求均保持原样跳过 |
 | OAuth 登录、多账号轮询、配额管理 | **不在范围内** | 与 OAuth/换号类插件不同，本插件**仅做无状态的请求形态改写**，直接复用你已有的网关和 API Key |
 | OpenCode v1（`@opencode-ai/plugin`） | 不支持 | 基于 OpenCode v2 的 `@opencode/plugin`（`Plugin.define`）API 实现 |
@@ -104,7 +106,7 @@ flowchart LR
 }
 ```
 
-> 请将 `zhongzhuanzhan-1` 替换为你实际在 `opencode.json` 中配置的 provider ID。完整的 provider + plugins 端到端配置模板可参考 [examples/opencode.json](./examples/opencode.json)。
+> 请将 `zhongzhuanzhan-1` 替换为你实际在 `opencode.json` 中配置的 provider ID，并确认该 provider 使用 `"npm": "@ai-sdk/google"` 且 `baseURL` 指向中转站的原生 Gemini `/v1beta` 路径（例如 `https://<your-gateway>/v1beta`）。完整的 provider + plugins 端到端配置模板可参考 [examples/opencode.json](./examples/opencode.json)。
 
 ### 方式二：纯字符串引入 + 独立配置文件
 
@@ -175,7 +177,7 @@ flowchart LR
 ### 启用插件后依然返回 `403 Forbidden`？
 
 1. **核对 provider ID**：`provider` / `providers` 必须与 `opencode.json` 中定义的 provider 键名完全一致；如果 `debugFile` 没有产生任何日志，通常说明未命中 hook。
-2. **核对接口路径**：本插件只处理非 `googleapis.com` 的 `:generateContent` / `:streamGenerateContent` 原生 Gemini 接口（OpenAI 兼容的 `/v1/chat/completions` 接口会被跳过）。
+2. **核对接口路径（`/v1beta` vs. OpenAI 兼容 `/v1`）**：对应 provider 需配置 `"npm": "@ai-sdk/google"` 且 `baseURL` 指向中转站的原生 `/v1beta` 路径（例如 `https://<your-gateway>/v1beta`，发出 `:generateContent` / `:streamGenerateContent` 请求）；走 `@ai-sdk/openai-compatible`（`/v1/chat/completions`）的请求会被自动跳过。
 3. **网关要求更新的 `agy` 版本号**：可以直接在配置里覆盖 `cliVersion` 和 `cliChangelist`，也欢迎提交 [网关兼容性反馈 Issue](https://github.com/player-q47/opencode-antigravity-gateway/issues/new?template=gateway_compatibility.yml)。
 
 ### 从本地插件切换到 npm 包时报错 `Duplicate plugin ID: antigravity-gateway`
