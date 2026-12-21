@@ -1,6 +1,7 @@
 ## Summary
 
 <!-- Briefly describe what this PR changes and why. -->
+<!-- Related issue (if applicable): use "Closes #<id>" when this PR fully resolves it, or "Refs #<id>" for partial work. -->
 
 ## Type of Change
 
