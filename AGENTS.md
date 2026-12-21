@@ -32,7 +32,7 @@ Do not "refactor" or alter these load-bearing protocol details in `src/shaper.js
 4. **Never log unredacted credentials.** Any new header or field written via `debugFile` must respect `SENSITIVE_HEADERS` redaction.
 5. **Update docs and tests together.** When adding or changing plugin options or wire shaping behavior, update `test/shaper.test.js`, `README.md`, `README.zh-CN.md`, and `CHANGELOG.md`. Do not commit draft/WIP docs.
 6. **Incident-driven evolution.** Encode newly discovered gateway quirks as unit tests in `test/shaper.test.js` first; only add a line here if tests cannot express the rule. Keep this file concise (~60 lines).
-7. **Commit messages.** Use Conventional Commits: `feat:`, `fix:`, `refac:`, `docs:`, `test:`, `chore:`, `style:`.
+7. **Commits & PR issue linking.** Use Conventional Commits (`feat:`, `fix:`, `refac:`, `docs:`, `test:`, `chore:`, `style:`). When working on an issue, append `Refs #<id>` in commit messages (do not use `Closes`/`Fixes` in commits), and include `Closes #<id>` in the PR description when the PR fully resolves it (use `Refs #<id>` for partial PRs).
 
 ## Verification & Release Gate
 
